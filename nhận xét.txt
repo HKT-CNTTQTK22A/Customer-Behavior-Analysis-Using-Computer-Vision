@@ -1,0 +1,28 @@
+1. Đồng bộ hóa Feature Vector (Cực kỳ quan trọng)Mô hình action_recognition_model.pkl cực kỳ nhạy cảm với thứ tự cột.Vấn đề: Checklist ghi 13 features. Bạn phải đảm bảo thứ tự nạp vào model.predict() phải khớp 100% với lúc Train.Thứ tự đề xuất:$$[lw\_x, lw\_y, rw\_x, rw\_y, v\_lw\_x, v\_lw\_y, v\_rw\_x, v\_rw\_y, hand\_dist, a\_lw\_x, a\_lw\_y, a\_rw\_x, a\_rw\_y]$$2. Quản lý trạng thái xử lý bất đồng bộ (Asynchronous Tasks)Xử lý video là tác vụ nặng (Heavy I/O & GPU). Nếu chỉ dùng FastAPI thuần, request sẽ bị "timeout" trước khi video xong.Bổ sung: Sử dụng FastAPI BackgroundTasks để chạy pipeline xử lý ngầm. Endpoint /api/analysis/start sẽ trả về run_id ngay lập tức, sau đó Frontend sẽ dùng run_id này để "poll" (hỏi thăm) trạng thái qua /status mỗi 2-3 giây.3. Logic "Smoothing" (Làm mượt nhãn)Dự đoán của XGBoost theo từng frame thường bị "nhảy" (ví dụ: reach -> reach -> background -> reach).Giải pháp: Dùng thuật toán Window Voting. Trong một cửa sổ 15 frames (0.5 giây), nhãn nào xuất hiện nhiều nhất (Mode) thì mới lấy nhãn đó. Điều này giúp Event Log trông sạch sẽ và chuyên nghiệp hơn.🚀 BẢN THỰC THI HOÀN CHỈNH (READY-TO-CODE)Dưới đây là cấu trúc logic quan trọng nhất để bạn bắt tay vào viết code cho Backend:🛠 Thiết lập Feature Extractor (backend/app/services/feature_extractor.py)Đảm bảo hàm này trả về đúng mảng Numpy để nạp vào mô hình.Pythonimport numpy as np
+
+class FeatureExtractor:
+    def __init__(self):
+        # Lưu trữ trạng thái cũ của từng Person ID để tính V và A
+        self.history = {} # {track_id: {"prev_p": [], "prev_v": []}}
+
+    def extract(self, track_id, current_p):
+        # current_p = [lw_x, lw_y, rw_x, rw_y]
+        res = self.history.get(track_id, {"prev_p": current_p, "prev_v": [0,0,0,0]})
+        
+        # 1. Tính Velocity (V)
+        v = np.array(current_p) - np.array(res["prev_p"])
+        
+        # 2. Tính Acceleration (A)
+        a = v - np.array(res["prev_v"])
+        
+        # 3. Tính Hand Distance
+        hand_dist = np.sqrt((current_p[0]-current_p[2])**2 + (current_p[1]-current_p[3])**2)
+        
+        # 4. Gom thành 13 features đúng thứ tự
+        features = list(current_p) + list(v) + [hand_dist] + list(a)
+        
+        # Cập nhật history
+        self.history[track_id] = {"prev_p": current_p, "prev_v": v}
+        
+        return np.array(features).reshape(1, -1)
+📊 Cấu trúc Database (SQLite/JSON) cho DemoĐể trang Results và Analytics hoạt động, bạn cần lưu trữ dữ liệu theo cấu trúc này:Table: EventsMô tảidPrimary Key (UUID)run_idLiên kết với lần chạy analysistrack_idID người do YOLO/ByteTrack cấplabelTên hành động (Reach, Inspect...)start_frameFrame bắt đầu hành độngend_frameFrame kết thúc hành độngroi_nameTên vùng kệ (Shelf A, B...) nếu cóconfidenceĐộ tin tưởng trung bình của hành động📝 Lời khuyên cuối cùng trước khi thực thi:Environment: Hãy tạo file requirements.txt ngay: fastapi, uvicorn, ultralytics, pandas, xgboost, scikit-learn, opencv-python, python-multipart.YOLO Model: Nếu máy tính không quá mạnh, hãy bắt đầu bằng yolov8n-pose.pt (Nano). Nó đủ nhanh để chạy demo real-time.Cấu trúc dữ liệu ROI: Khi vẽ ROI trên Frontend (React), bạn nhận được tọa độ Pixel. Hãy Normalize nó (chia cho Width/Height của ảnh preview) trước khi gửi lên Backend. Điều này đảm bảo khi video thật chạy ở resolution khác, tọa độ vùng kệ vẫn chính xác.

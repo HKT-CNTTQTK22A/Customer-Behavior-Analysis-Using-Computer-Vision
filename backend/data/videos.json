@@ -1,0 +1,80 @@
+[
+  {
+    "video_id": "7f83a059-337d-4d0d-9370-b2846bff7b79",
+    "filename": "shoplifting-1.mp4",
+    "safe_name": "7f83a059-337d-4d0d-9370-b2846bff7b79.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\7f83a059-337d-4d0d-9370-b2846bff7b79.mp4",
+    "duration": 10.37,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 311,
+    "file_size": 2904596,
+    "created_at": "2026-05-03T12:09:24.138977+00:00"
+  },
+  {
+    "video_id": "dd6f1d5b-28fc-4041-b4fa-b64f9fe3ced1",
+    "filename": "shoplifting-1.mp4",
+    "safe_name": "dd6f1d5b-28fc-4041-b4fa-b64f9fe3ced1.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\dd6f1d5b-28fc-4041-b4fa-b64f9fe3ced1.mp4",
+    "duration": 10.37,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 311,
+    "file_size": 2904596,
+    "created_at": "2026-05-03T12:31:05.185180+00:00"
+  },
+  {
+    "video_id": "fbf2a583-a73e-4314-a2f6-a15638d4bcda",
+    "filename": "shoplifting-1.mp4",
+    "safe_name": "fbf2a583-a73e-4314-a2f6-a15638d4bcda.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\fbf2a583-a73e-4314-a2f6-a15638d4bcda.mp4",
+    "duration": 10.37,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 311,
+    "file_size": 2904596,
+    "created_at": "2026-05-03T12:35:08.238204+00:00"
+  },
+  {
+    "video_id": "0a251e57-01f2-4f39-8cf0-9bac2b8fd902",
+    "filename": "shoplifting-1.mp4",
+    "safe_name": "0a251e57-01f2-4f39-8cf0-9bac2b8fd902.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\0a251e57-01f2-4f39-8cf0-9bac2b8fd902.mp4",
+    "duration": 10.37,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 311,
+    "file_size": 2904596,
+    "created_at": "2026-05-03T12:38:43.261269+00:00"
+  },
+  {
+    "video_id": "f5f7408a-73d9-4ef5-9222-72489d148d2e",
+    "filename": "shoplifting-2.mp4",
+    "safe_name": "f5f7408a-73d9-4ef5-9222-72489d148d2e.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\f5f7408a-73d9-4ef5-9222-72489d148d2e.mp4",
+    "duration": 11.37,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 341,
+    "file_size": 4835690,
+    "created_at": "2026-05-03T12:45:02.951696+00:00"
+  },
+  {
+    "video_id": "93ba5f01-3113-4b59-81d9-ab7e1e9f0db7",
+    "filename": "shoplifting-3.mp4",
+    "safe_name": "93ba5f01-3113-4b59-81d9-ab7e1e9f0db7.mp4",
+    "path": "D:\\Customer-Behavior-Analysis-Using-Computer-Vision\\backend\\storage\\uploads\\93ba5f01-3113-4b59-81d9-ab7e1e9f0db7.mp4",
+    "duration": 11.17,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "frame_count": 335,
+    "file_size": 4139065,
+    "created_at": "2026-05-03T12:45:43.482624+00:00"
+  }
+]

@@ -1,0 +1,2285 @@
+tôi có 1 bản thực thi demo:
+
+Dưới đây là checklist triển khai hệ thống Customer Behavior Analysis in Retail Stores using Computer Vision + Skeleton Tracking, dựa trên UI bạn gửi và file model action_recognition_model.pkl.
+
+
+
+Giả định stack dùng:
+
+
+
+Frontend: React + Vite
+
+Backend: FastAPI Python
+
+Pose Estimation: YOLOv8-pose
+
+Action Classifier: action_recognition_model.pkl
+
+Storage: Local folder + JSON/CSV
+
+Database: SQLite hoặc JSON file cho bản demo
+
+Input: Video upload
+
+Output: Annotated video + event log + analytics dashboard
+
+CHECKLIST TRIỂN KHAI HỆ THỐNG
+
+Phần 1 — Build khung hệ thống / nền móng ban đầu
+
+1.1. Tạo cấu trúc project
+
+Tạo project root tên ví dụ:
+
+
+
+retailvision-behavior-analysis/
+
+Tạo thư mục backend:
+
+
+
+backend/
+
+Tạo thư mục frontend:
+
+
+
+frontend/
+
+Tạo thư mục lưu model:
+
+
+
+backend/models/
+
+Copy file model vào:
+
+
+
+backend/models/action_recognition_model.pkl
+
+Tạo thư mục lưu dữ liệu runtime:
+
+
+
+backend/storage/uploads/
+
+backend/storage/results/
+
+backend/storage/configs/
+
+backend/storage/exports/
+
+Tạo .gitignore để bỏ qua:
+
+
+
+.venv/
+
+__pycache__/
+
+storage/uploads/
+
+storage/results/
+
+storage/exports/
+
+*.mp4
+
+*.avi
+
+*.mov
+
+*.mkv
+
+*.pkl nếu model không muốn commit
+
+.env
+
+1.2. Khởi tạo backend FastAPI
+
+Tạo file:
+
+
+
+backend/app/main.py
+
+Cấu hình FastAPI app.
+
+
+
+Cấu hình CORS để frontend gọi được backend.
+
+
+
+Tạo endpoint health check:
+
+
+
+GET /api/health
+
+Tạo endpoint model status:
+
+
+
+GET /api/model/status
+
+Kiểm tra backend chạy được bằng:
+
+
+
+uvicorn app.main:app --reload --port 8000
+
+1.3. Khởi tạo frontend React/Vite
+
+Tạo React app trong frontend/.
+
+
+
+Cài router:
+
+
+
+react-router-dom
+
+Cài thư viện gọi API:
+
+
+
+axios
+
+Cài thư viện chart:
+
+
+
+recharts
+
+Tạo layout chính gồm:
+
+
+
+Sidebar
+
+Topbar
+
+PageContainer
+
+LoadingState
+
+ErrorState
+
+EmptyState
+
+Chuyển UI HTML tĩnh hiện tại thành các page React:
+
+
+
+Home
+
+UploadPreview
+
+ShelfZoneSetup
+
+RunAnalysis
+
+Results
+
+Analytics
+
+1.4. Acceptance criteria phần 1
+
+Chạy được backend ở localhost:8000.
+
+
+
+Chạy được frontend ở localhost:5173.
+
+
+
+Frontend gọi được GET /api/health.
+
+
+
+Có navigation thật giữa các page.
+
+
+
+Không còn href="#" cho các luồng chính.
+
+
+
+Phần 2 — Tích hợp model ML đã train sẵn
+
+2.1. Tạo service load model
+
+Tạo file:
+
+
+
+backend/app/services/model_service.py
+
+Load file:
+
+
+
+action_recognition_model.pkl
+
+Không load model nhiều lần mỗi request.
+
+
+
+Load model một lần khi app khởi động hoặc singleton service.
+
+
+
+Validate model có method:
+
+
+
+predict
+
+predict_proba
+
+2.2. Khai báo feature đầu vào
+
+Tạo danh sách feature cố định:
+
+
+
+lw_x
+
+lw_y
+
+rw_x
+
+rw_y
+
+v_lw_x
+
+v_lw_y
+
+v_rw_x
+
+v_rw_y
+
+hand_dist
+
+a_lw_x
+
+a_lw_y
+
+a_rw_x
+
+a_rw_y
+
+Validate input phải đủ đúng 13 feature.
+
+
+
+Nếu thiếu feature thì trả lỗi rõ ràng.
+
+
+
+Nếu feature không phải số thì trả lỗi rõ ràng.
+
+
+
+2.3. Khai báo class mapping
+
+Do model hiện có 6 class, cần mapping rõ:
+
+
+
+0 -> Reach to Shelf
+
+1 -> Hand in Shelf
+
+2 -> Retract from Shelf
+
+3 -> Inspect Product
+
+4 -> Inspect Shelf
+
+5 -> Other / Unknown
+
+UI chỉ hiển thị 5 hành vi chính.
+
+
+
+Class Other / Unknown dùng để lọc nhiễu.
+
+
+
+Không hardcode UI là “5 behaviors” nếu backend trả 6 class mà không giải thích.
+
+
+
+2.4. Tạo API test model
+
+Tạo endpoint:
+
+
+
+POST /api/model/predict
+
+Request body gồm 13 feature.
+
+
+
+Response trả:
+
+
+
+class_id
+
+label
+
+confidence
+
+probabilities
+
+2.5. Acceptance criteria phần 2
+
+Backend load được model .pkl.
+
+
+
+Gọi /api/model/status thấy model đã sẵn sàng.
+
+
+
+Gọi /api/model/predict với dữ liệu mẫu trả về class.
+
+
+
+Nếu input sai, API trả lỗi rõ ràng.
+
+
+
+Không để app crash khi model lỗi.
+
+
+
+Phần 3 — Build chức năng upload video
+
+3.1. Backend upload API
+
+Tạo endpoint:
+
+
+
+POST /api/videos/upload
+
+Cho phép upload các định dạng:
+
+
+
+.mp4
+
+.avi
+
+.mov
+
+.mkv
+
+Validate file extension.
+
+
+
+Validate MIME type nếu có thể.
+
+
+
+Giới hạn dung lượng file.
+
+
+
+Lưu file vào:
+
+
+
+backend/storage/uploads/
+
+Tạo video_id duy nhất.
+
+
+
+Lưu metadata video:
+
+
+
+video_id
+
+filename
+
+path
+
+duration
+
+fps
+
+width
+
+height
+
+frame_count
+
+created_at
+
+3.2. Backend video metadata API
+
+Tạo endpoint:
+
+
+
+GET /api/videos/{video_id}/metadata
+
+Dùng OpenCV đọc metadata video.
+
+
+
+Nếu video hỏng, trả lỗi rõ ràng.
+
+
+
+Không cho đọc file ngoài thư mục upload.
+
+
+
+3.3. Frontend upload page
+
+Sửa page UploadPreview.
+
+
+
+Thêm input chọn video thật.
+
+
+
+Hiển thị tên file đã chọn.
+
+
+
+Hiển thị preview bằng thẻ:
+
+
+
+<video controls />
+
+Gửi file lên backend.
+
+
+
+Hiển thị progress upload.
+
+
+
+Sau khi upload xong, hiển thị metadata thật.
+
+
+
+3.4. Acceptance criteria phần 3
+
+Upload được video thật.
+
+
+
+Preview video thật trên UI.
+
+
+
+Metadata hiển thị đúng.
+
+
+
+Có video_id để dùng cho các bước sau.
+
+
+
+Upload lỗi thì UI hiển thị lỗi dễ hiểu.
+
+
+
+Phần 4 — Build YOLOv8-pose skeleton tracking
+
+4.1. Cài pose estimation
+
+Cài thư viện:
+
+
+
+ultralytics
+
+opencv-python
+
+numpy
+
+Dùng model:
+
+
+
+yolov8n-pose.pt
+
+hoặc bản tốt hơn:
+
+
+
+yolov8s-pose.pt
+
+Tạo file:
+
+
+
+backend/app/services/pose_service.py
+
+4.2. Trích xuất keypoint
+
+Với mỗi frame, detect người.
+
+
+
+Lấy keypoint skeleton.
+
+
+
+Lấy vị trí:
+
+
+
+left_wrist
+
+right_wrist
+
+Kiểm tra confidence của keypoint.
+
+
+
+Nếu cổ tay không detect được, đánh dấu frame đó là invalid.
+
+
+
+Normalize tọa độ về 0..1 theo width/height video.
+
+
+
+4.3. Tracking người
+
+Với bản demo đơn giản, dùng tracking theo bounding box gần nhất giữa các frame.
+
+
+
+Với bản nâng cao, tích hợp ByteTrack.
+
+
+
+Mỗi người cần có:
+
+
+
+track_id
+
+bbox
+
+keypoints
+
+last_seen_frame
+
+Giữ track liên tục qua nhiều frame.
+
+
+
+Nếu mất track vài frame, cho phép recover.
+
+
+
+4.4. Acceptance criteria phần 4
+
+Backend đọc video và chạy YOLOv8-pose được.
+
+
+
+Lấy được left wrist/right wrist.
+
+
+
+Có track ID cho từng người.
+
+
+
+Có thể xuất debug JSON keypoint.
+
+
+
+Không crash nếu frame không detect được người.
+
+
+
+Phần 5 — Build feature extractor cho model .pkl
+
+5.1. Tạo feature extractor service
+
+Tạo file:
+
+
+
+backend/app/services/feature_extractor.py
+
+Input là keypoint hiện tại, keypoint frame trước, velocity frame trước.
+
+
+
+Output đúng 13 feature:
+
+
+
+lw_x
+
+lw_y
+
+rw_x
+
+rw_y
+
+v_lw_x
+
+v_lw_y
+
+v_rw_x
+
+v_rw_y
+
+hand_dist
+
+a_lw_x
+
+a_lw_y
+
+a_rw_x
+
+a_rw_y
+
+5.2. Tính velocity
+
+Tính vận tốc cổ tay trái:
+
+
+
+v_lw_x
+
+v_lw_y
+
+Tính vận tốc cổ tay phải:
+
+
+
+v_rw_x
+
+v_rw_y
+
+Công thức dùng chênh lệch tọa độ giữa frame hiện tại và frame trước.
+
+
+
+Có thể nhân với FPS để ra tốc độ theo giây.
+
+
+
+5.3. Tính acceleration
+
+Tính gia tốc từ velocity hiện tại và velocity trước.
+
+
+
+Gán acceleration bằng 0 ở frame đầu tiên hoặc khi thiếu dữ liệu trước đó.
+
+
+
+Không để NaN hoặc Infinity lọt vào model.
+
+
+
+5.4. Tính hand distance
+
+Tính khoảng cách hai tay:
+
+
+
+hand_dist = sqrt((lw_x - rw_x)^2 + (lw_y - rw_y)^2)
+
+Dùng tọa độ normalized để ổn định giữa các video khác kích thước.
+
+
+
+5.5. Validate feature
+
+Kiểm tra đủ 13 feature.
+
+
+
+Kiểm tra tất cả feature là số.
+
+
+
+Loại bỏ frame có keypoint quá thấp confidence.
+
+
+
+Clamp hoặc xử lý giá trị bất thường nếu cần.
+
+
+
+5.6. Acceptance criteria phần 5
+
+Với mỗi track/person, tạo được 13 feature.
+
+
+
+Không có NaN.
+
+
+
+Không có Infinity.
+
+
+
+Feature đúng thứ tự model yêu cầu.
+
+
+
+Có unit test đơn giản cho feature extractor.
+
+
+
+Phần 6 — Build action classification pipeline
+
+6.1. Tạo pipeline phân loại hành động
+
+Tạo file:
+
+
+
+backend/app/services/action_pipeline.py
+
+Input:
+
+
+
+video_id
+
+frame_index
+
+track_id
+
+keypoints
+
+Tính feature.
+
+
+
+Gọi model_service.predict.
+
+
+
+Nhận kết quả:
+
+
+
+class_id
+
+label
+
+confidence
+
+probabilities
+
+6.2. Làm mượt kết quả dự đoán
+
+Không nên lấy từng frame riêng lẻ vì dễ nhiễu.
+
+
+
+Dùng sliding window theo track, ví dụ:
+
+
+
+15 frame
+
+30 frame
+
+Lấy majority vote hoặc average probability.
+
+
+
+Chỉ tạo event nếu confidence vượt ngưỡng, ví dụ:
+
+
+
+confidence >= 0.6
+
+6.3. Tạo event hành vi
+
+Mỗi event gồm:
+
+
+
+event_id
+
+video_id
+
+run_id
+
+track_id
+
+start_time
+
+end_time
+
+frame_start
+
+frame_end
+
+label
+
+confidence
+
+roi_id
+
+snapshot_path
+
+Gộp các frame liên tiếp cùng hành vi thành một event.
+
+
+
+Không tạo event trùng lặp quá dày.
+
+
+
+6.4. Acceptance criteria phần 6
+
+Pipeline nhận keypoint và trả action label.
+
+
+
+Có smoothing để giảm nhiễu.
+
+
+
+Có event log rõ ràng.
+
+
+
+Event có thời gian bắt đầu/kết thúc.
+
+
+
+Event có confidence.
+
+
+
+Phần 7 — Build ROI / Shelf Zone Setup
+
+7.1. Backend ROI API
+
+Tạo endpoint:
+
+
+
+POST /api/roi/save
+
+Tạo endpoint:
+
+
+
+GET /api/roi/{video_id}
+
+ROI lưu theo dạng normalized:
+
+
+
+x
+
+y
+
+width
+
+height
+
+hoặc polygon:
+
+
+
+points: [{x, y}, {x, y}, ...]
+
+Mỗi ROI gồm:
+
+
+
+roi_id
+
+video_id
+
+name
+
+type
+
+coordinates
+
+created_at
+
+7.2. Frontend ROI editor
+
+Sửa page ShelfZoneSetup.
+
+
+
+Hiển thị frame đầu tiên của video.
+
+
+
+Cho phép vẽ vùng kệ bằng rectangle.
+
+
+
+Cho phép kéo, resize, xóa ROI.
+
+
+
+Cho phép đặt tên ROI:
+
+
+
+Shelf A
+
+Shelf B
+
+Promo Zone
+
+Checkout Zone
+
+Lưu ROI vào backend.
+
+
+
+7.3. Kết hợp ROI với action
+
+Khi có hành động, kiểm tra cổ tay hoặc bbox người có nằm trong ROI không.
+
+
+
+Nếu hand nằm trong ROI thì gán event vào ROI.
+
+
+
+Nếu không thuộc ROI nào thì gán:
+
+
+
+roi_id = null
+
+zone = "Outside Shelf"
+
+7.4. Acceptance criteria phần 7
+
+Vẽ được ROI thật trên UI.
+
+
+
+Lưu ROI được.
+
+
+
+Load lại ROI được.
+
+
+
+Event action có thể gắn với vùng kệ.
+
+
+
+ROI không bị sai khi video kích thước khác nhau.
+
+
+
+Phần 8 — Build chức năng Run Analysis
+
+8.1. Backend analysis API
+
+Tạo endpoint:
+
+
+
+POST /api/analysis/start
+
+Request gồm:
+
+
+
+video_id
+
+roi_config_id
+
+settings
+
+Tạo run_id.
+
+
+
+Lưu trạng thái run:
+
+
+
+pending
+
+running
+
+completed
+
+failed
+
+8.2. Progress status API
+
+Tạo endpoint:
+
+
+
+GET /api/analysis/{run_id}/status
+
+Response gồm:
+
+
+
+run_id
+
+status
+
+progress
+
+current_frame
+
+total_frames
+
+fps_processing
+
+message
+
+error
+
+8.3. Logs API
+
+Tạo endpoint:
+
+
+
+GET /api/analysis/{run_id}/logs
+
+Lưu log theo từng bước:
+
+
+
+Loading video
+
+Loading YOLOv8-pose
+
+Extracting skeleton
+
+Computing features
+
+Running classifier
+
+Generating events
+
+Rendering annotated video
+
+Saving results
+
+8.4. Frontend Run Analysis page
+
+Sửa page RunAnalysis.
+
+
+
+Nút Run Analysis gọi backend thật.
+
+
+
+Hiển thị progress bar thật.
+
+
+
+Hiển thị logs thật.
+
+
+
+Có trạng thái:
+
+
+
+Waiting
+
+Running
+
+Completed
+
+Failed
+
+Khi complete, hiện nút:
+
+
+
+View Results
+
+Open Analytics
+
+8.5. Acceptance criteria phần 8
+
+Bấm Run Analysis chạy được backend pipeline.
+
+
+
+UI cập nhật progress thật.
+
+
+
+Có logs thật.
+
+
+
+Nếu lỗi, UI hiển thị lỗi.
+
+
+
+Sau khi hoàn thành, có run_id để xem kết quả.
+
+
+
+Phần 9 — Build annotated video output
+
+9.1. Render video kết quả
+
+Tạo file:
+
+
+
+backend/app/services/video_renderer.py
+
+Đọc video gốc.
+
+
+
+Vẽ bounding box người.
+
+
+
+Vẽ skeleton/keypoint.
+
+
+
+Vẽ ROI vùng kệ.
+
+
+
+Vẽ label hành động lên frame:
+
+
+
+Track #1 - Inspect Product - 82%
+
+Ghi video output vào:
+
+
+
+backend/storage/results/{run_id}/annotated_video.mp4
+
+9.2. Snapshot event
+
+Với mỗi event quan trọng, lưu snapshot frame.
+
+
+
+Lưu vào:
+
+
+
+backend/storage/results/{run_id}/snapshots/
+
+Event log có snapshot_path.
+
+
+
+9.3. API xem video
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}/annotated-video
+
+Trả file video cho frontend.
+
+
+
+Đảm bảo browser phát được video.
+
+
+
+9.4. Acceptance criteria phần 9
+
+Có video đã annotate.
+
+
+
+Video phát được trên frontend.
+
+
+
+Có overlay skeleton.
+
+
+
+Có overlay action label.
+
+
+
+Có overlay ROI.
+
+
+
+Có snapshot cho event.
+
+
+
+Phần 10 — Build Results page
+
+10.1. Backend results API
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}
+
+Response gồm:
+
+
+
+run_id
+
+video_id
+
+status
+
+summary
+
+annotated_video_url
+
+created_at
+
+10.2. Backend event log API
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}/events
+
+Event gồm:
+
+
+
+time
+
+track_id
+
+label
+
+confidence
+
+roi_name
+
+duration
+
+snapshot_url
+
+10.3. Frontend Results page
+
+Sửa page Results.
+
+
+
+Hiển thị annotated video thật.
+
+
+
+Hiển thị event log thật.
+
+
+
+Cho phép filter theo:
+
+
+
+Action label
+
+ROI
+
+Track ID
+
+Confidence
+
+Time range
+
+Cho phép click event để seek video tới thời điểm đó.
+
+
+
+Hiển thị snapshot event nếu có.
+
+
+
+10.4. Acceptance criteria phần 10
+
+Results page không còn dữ liệu hardcode.
+
+
+
+Hiển thị video output thật.
+
+
+
+Hiển thị event log thật.
+
+
+
+Filter event hoạt động.
+
+
+
+Click event nhảy tới đúng thời điểm video.
+
+
+
+Phần 11 — Build Analytics dashboard
+
+11.1. Backend analytics API
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}/analytics
+
+Tính các chỉ số:
+
+
+
+Total detected customers
+
+Total interactions
+
+Most active shelf zone
+
+Average dwell time
+
+Action distribution
+
+ROI interaction count
+
+Timeline activity
+
+Confidence distribution
+
+11.2. Frontend Analytics page
+
+Sửa page Analytics.
+
+
+
+Hiển thị card thống kê thật.
+
+
+
+Hiển thị biểu đồ action distribution.
+
+
+
+Hiển thị biểu đồ interaction theo ROI.
+
+
+
+Hiển thị timeline activity theo thời gian.
+
+
+
+Hiển thị top shelf zones.
+
+
+
+11.3. Xử lý class Other / Unknown
+
+Cho phép bật/tắt hiển thị Other / Unknown.
+
+
+
+Không tính Other / Unknown vào hành vi chính nếu không cần.
+
+
+
+Analytics chính chỉ tập trung vào 5 hành vi chính.
+
+
+
+11.4. Acceptance criteria phần 11
+
+Analytics lấy data từ backend.
+
+
+
+Không còn số liệu hardcode.
+
+
+
+Chart hiển thị đúng theo event log.
+
+
+
+Có thể lọc theo ROI/action.
+
+
+
+Tổng số liệu khớp với Results page.
+
+
+
+Phần 12 — Export CSV/JSON report
+
+12.1. Export event log
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}/export-csv
+
+CSV gồm:
+
+
+
+event_id
+
+track_id
+
+start_time
+
+end_time
+
+duration
+
+label
+
+confidence
+
+roi_name
+
+frame_start
+
+frame_end
+
+12.2. Export analytics JSON
+
+Tạo endpoint:
+
+
+
+GET /api/results/{run_id}/export-json
+
+JSON gồm:
+
+
+
+summary
+
+events
+
+analytics
+
+roi_config
+
+model_info
+
+12.3. Frontend export button
+
+Results page có nút:
+
+
+
+Export CSV
+
+Analytics page có nút:
+
+
+
+Export Report
+
+12.4. Acceptance criteria phần 12
+
+Tải được CSV.
+
+
+
+Tải được JSON.
+
+
+
+File export mở được.
+
+
+
+Dữ liệu export khớp với UI.
+
+
+
+Phần 13 — Xử lý lỗi, bảo mật và độ ổn định
+
+13.1. Bảo mật upload
+
+Không cho upload file ngoài định dạng video.
+
+
+
+Không dùng filename gốc làm path trực tiếp.
+
+
+
+Sinh tên file an toàn bằng UUID.
+
+
+
+Giới hạn dung lượng video.
+
+
+
+Không cho path traversal kiểu:
+
+
+
+../../secret
+
+13.2. Bảo mật model .pkl
+
+Chỉ load .pkl từ thư mục nội bộ đã định nghĩa.
+
+
+
+Không cho người dùng upload model .pkl.
+
+
+
+Ghi chú rõ pickle có rủi ro nếu load file không tin cậy.
+
+
+
+Nếu deploy thật, cân nhắc convert sang định dạng an toàn hơn như ONNX/joblib nội bộ.
+
+
+
+13.3. Xử lý lỗi pipeline
+
+Nếu video hỏng, báo lỗi rõ.
+
+
+
+Nếu YOLO load lỗi, báo lỗi rõ.
+
+
+
+Nếu model load lỗi, báo lỗi rõ.
+
+
+
+Nếu không detect người, vẫn hoàn tất analysis với kết quả rỗng.
+
+
+
+Nếu không có ROI, vẫn cho chạy ở chế độ global analysis.
+
+
+
+13.4. Logging
+
+Ghi log backend theo run_id.
+
+
+
+Log lỗi có traceback ở backend.
+
+
+
+UI chỉ hiện lỗi thân thiện, không lộ stacktrace chi tiết.
+
+
+
+13.5. Acceptance criteria phần 13
+
+App không crash với video lỗi.
+
+
+
+App không crash khi không detect người.
+
+
+
+Upload an toàn.
+
+
+
+Không lộ path hệ thống ra UI.
+
+
+
+Có log đủ để debug.
+
+
+
+Phần 14 — Tối ưu hiệu năng
+
+14.1. Tối ưu xử lý video
+
+Cho phép xử lý mỗi N frame, ví dụ:
+
+
+
+process_every_n_frames = 2 hoặc 3
+
+Cho phép giảm resolution khi inference.
+
+
+
+Cho phép cấu hình confidence threshold.
+
+
+
+Cho phép dùng CPU hoặc GPU nếu có.
+
+
+
+14.2. Tối ưu frontend
+
+Không load toàn bộ event quá lớn một lúc nếu video dài.
+
+
+
+Thêm pagination cho event log.
+
+
+
+Debounce filter/search.
+
+
+
+Lazy load chart và video.
+
+
+
+14.3. Tối ưu lưu trữ
+
+Tạo cleanup script xóa video/result cũ.
+
+
+
+Không lưu file tạm vĩnh viễn nếu không cần.
+
+
+
+Nén hoặc giới hạn snapshot.
+
+
+
+14.4. Acceptance criteria phần 14
+
+Video demo 1–3 phút xử lý ổn định.
+
+
+
+UI không lag với event log lớn.
+
+
+
+Có setting giảm tải inference.
+
+
+
+Không phình storage quá nhanh.
+
+
+
+Phần 15 — Hoàn thiện UI/UX từ bản Stitch
+
+15.1. Home page
+
+Hiển thị mô tả hệ thống.
+
+
+
+Hiển thị pipeline:
+
+
+
+Upload Video
+
+Setup Shelf Zones
+
+Run Analysis
+
+View Results
+
+Analytics
+
+Hiển thị trạng thái backend.
+
+
+
+Hiển thị trạng thái model.
+
+
+
+Nút Start Analysis dẫn đến Upload page.
+
+
+
+15.2. Upload page
+
+Upload video thật.
+
+
+
+Preview video.
+
+
+
+Hiển thị metadata.
+
+
+
+Nút Continue to ROI Setup.
+
+
+
+15.3. ROI page
+
+Vẽ ROI.
+
+
+
+Lưu ROI.
+
+
+
+Load ROI.
+
+
+
+Nút Continue to Run Analysis.
+
+
+
+15.4. Run Analysis page
+
+Chạy pipeline thật.
+
+
+
+Progress thật.
+
+
+
+Logs thật.
+
+
+
+Nút xem kết quả.
+
+
+
+15.5. Results page
+
+Annotated video thật.
+
+
+
+Event log thật.
+
+
+
+Filter/search.
+
+
+
+Export CSV.
+
+
+
+15.6. Analytics page
+
+Summary thật.
+
+
+
+Chart thật.
+
+
+
+Export report.
+
+
+
+15.7. Acceptance criteria phần 15
+
+Toàn bộ luồng UI chạy được từ đầu đến cuối.
+
+
+
+Không còn dữ liệu mock/hardcode ở flow chính.
+
+
+
+Người dùng có thể hoàn thành demo chỉ bằng UI.
+
+
+
+Giao diện nhất quán với bản thiết kế ban đầu.
+
+
+
+Phần 16 — Viết tài liệu README
+
+16.1. README backend
+
+Mô tả backend dùng FastAPI.
+
+
+
+Hướng dẫn cài môi trường.
+
+
+
+Hướng dẫn chạy server.
+
+
+
+Mô tả API chính.
+
+
+
+Mô tả nơi đặt model.
+
+
+
+Ghi chú bảo mật về .pkl.
+
+
+
+16.2. README frontend
+
+Mô tả frontend React/Vite.
+
+
+
+Hướng dẫn cài package.
+
+
+
+Hướng dẫn chạy dev server.
+
+
+
+Hướng dẫn cấu hình API base URL.
+
+
+
+16.3. README hệ thống
+
+Mô tả bài toán.
+
+
+
+Mô tả pipeline.
+
+
+
+Mô tả 5 hành vi chính.
+
+
+
+Giải thích class Other / Unknown.
+
+
+
+Hướng dẫn demo từ đầu đến cuối.
+
+
+
+Ghi rõ yêu cầu phần cứng nếu dùng YOLO.
+
+
+
+Ghi rõ hạn chế hiện tại.
+
+
+
+16.4. Acceptance criteria phần 16
+
+Người khác đọc README có thể chạy project.
+
+
+
+Có hướng dẫn setup model.
+
+
+
+Có hướng dẫn upload video và chạy analysis.
+
+
+
+Có ghi chú bảo mật và giới hạn.
+
+
+
+Phần 17 — Build test ổn định, kiểm tra tổng thể và sửa lỗi cuối
+
+17.1. Test backend
+
+Test GET /api/health.
+
+
+
+Test GET /api/model/status.
+
+
+
+Test POST /api/model/predict.
+
+
+
+Test upload video.
+
+
+
+Test đọc metadata video.
+
+
+
+Test lưu/load ROI.
+
+
+
+Test start analysis.
+
+
+
+Test status/logs.
+
+
+
+Test results/events.
+
+
+
+Test analytics.
+
+
+
+Test export CSV/JSON.
+
+
+
+17.2. Test frontend
+
+Test navigation toàn bộ page.
+
+
+
+Test upload video.
+
+
+
+Test preview video.
+
+
+
+Test ROI editor.
+
+
+
+Test Run Analysis.
+
+
+
+Test Results page.
+
+
+
+Test Analytics page.
+
+
+
+Test export button.
+
+
+
+Test lỗi backend offline.
+
+
+
+Test video lỗi.
+
+
+
+Test không có ROI.
+
+
+
+Test không detect người.
+
+
+
+17.3. Test end-to-end
+
+Mở Home page.
+
+
+
+Upload video.
+
+
+
+Preview video.
+
+
+
+Vẽ ROI.
+
+
+
+Lưu ROI.
+
+
+
+Chạy analysis.
+
+
+
+Đợi completed.
+
+
+
+Xem annotated video.
+
+
+
+Xem event log.
+
+
+
+Xem analytics.
+
+
+
+Export CSV.
+
+
+
+Export JSON.
+
+
+
+17.4. Kiểm tra tính đúng của ML pipeline
+
+Kiểm tra tọa độ wrist đã normalize đúng.
+
+
+
+Kiểm tra feature đúng thứ tự.
+
+
+
+Kiểm tra prediction không lỗi.
+
+
+
+Kiểm tra confidence hợp lý.
+
+
+
+Kiểm tra class Other / Unknown không làm sai analytics.
+
+
+
+Kiểm tra smoothing không làm mất event quan trọng.
+
+
+
+Kiểm tra ROI mapping đúng.
+
+
+
+17.5. Kiểm tra ổn định
+
+Chạy video ngắn dưới 30 giây.
+
+
+
+Chạy video 1–3 phút.
+
+
+
+Chạy video không có người.
+
+
+
+Chạy video nhiều người.
+
+
+
+Chạy video ánh sáng kém.
+
+
+
+Chạy lại cùng video nhiều lần.
+
+
+
+Kiểm tra không rò rỉ file tạm.
+
+
+
+Kiểm tra backend không crash.
+
+
+
+17.6. Sửa lỗi cuối
+
+Fix toàn bộ lỗi backend.
+
+
+
+Fix toàn bộ lỗi frontend.
+
+
+
+Fix lỗi UI responsive.
+
+
+
+Fix lỗi API response không đồng nhất.
+
+
+
+Fix lỗi path video/result.
+
+
+
+Fix lỗi export.
+
+
+
+Fix lỗi loading/error state.
+
+
+
+Dọn code thừa.
+
+
+
+Dọn mock data không còn dùng.
+
+
+
+Dọn console log không cần thiết.
+
+
+
+17.7. Acceptance criteria cuối cùng
+
+Hệ thống chạy được từ đầu đến cuối.
+
+
+
+UI dùng được cho demo đồ án.
+
+
+
+Model .pkl được gọi thật trong backend.
+
+
+
+Video được xử lý thật bằng YOLOv8-pose.
+
+
+
+Có event log thật.
+
+
+
+Có analytics thật.
+
+
+
+Có annotated video thật.
+
+
+
+Có export CSV/JSON.
+
+
+
+README đủ để người khác chạy lại.
+
+
+
+Không còn hardcode data ở luồng chính.
+
+
+
+Hệ thống ổn định đủ để thuyết trình/demo.
+
+
+
+Thứ tự triển khai khuyến nghị
+
+1. Build backend + frontend skeleton
+
+2. Load model .pkl và test predict
+
+3. Upload video + metadata
+
+4. YOLOv8-pose keypoint extraction
+
+5. Feature extractor 13 cột
+
+6. Action classification pipeline
+
+7. ROI editor
+
+8. Run analysis flow
+
+9. Annotated video output
+
+10. Results page
+
+11. Analytics page
+
+12. Export CSV/JSON
+
+13. Error handling + security
+
+14. Performance optimization
+
+15. README
+
+16. Full test ổn định
+
+Checklist này đủ để code thành một hệ thống demo hoàn chỉnh, dùng đúng UI hiện có làm nền và gắn được model ML đã train sẵn vào backend.
+
+-----

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+backend/storage/uploads/
+backend/storage/results/
+backend/storage/exports/
+*.mp4
+*.avi
+*.mov
+*.mkv
+.env
+node_modules/
+frontend/dist/
+frontend/node_modules/
+*.log
+.DS_Store
